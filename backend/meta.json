@@ -1,0 +1,42 @@
+{
+ "classes": [
+  "Atelectasis",
+  "Cardiomegaly",
+  "Effusion",
+  "Infiltration",
+  "Mass",
+  "Nodule",
+  "Pneumonia",
+  "Pneumothorax",
+  "Consolidation",
+  "Edema",
+  "Emphysema",
+  "Fibrosis",
+  "Pleural_Thickening",
+  "Hernia",
+  "No Finding"
+ ],
+ "thresholds": {
+  "Atelectasis": 0.2243598848581314,
+  "Cardiomegaly": 0.051588285714387894,
+  "Effusion": 0.2583698332309723,
+  "Infiltration": 0.3896673619747162,
+  "Mass": 0.06919369846582413,
+  "Nodule": 0.10127142816781998,
+  "Pneumonia": 0.07349275052547455,
+  "Pneumothorax": 0.08050225675106049,
+  "Consolidation": 0.1323280781507492,
+  "Edema": 0.06264586001634598,
+  "Emphysema": 0.05004659295082092,
+  "Fibrosis": 0.03760519251227379,
+  "Pleural_Thickening": 0.1576308161020279,
+  "Hernia": 0.0035036883782595396,
+  "No Finding": 0.5438594818115234
+ },
+ "input": [
+  224,
+  224,
+  1
+ ],
+ "input_dtype": "uint8 0-255 grayscale"
+}

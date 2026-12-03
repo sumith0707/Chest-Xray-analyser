@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f5">
+  <title>X-ray analysis</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="X-ray analysis home">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <span>image study</span>
+      </a>
+      <span class="tag">MODEL DEMO</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">CHEST X-RAY PIPELINE</p>
+      <h1>A clearer look<br>at the image.</h1>
+      <p class="subhead">Add a frontal chest X-ray to view model outputs and attention maps.</p>
+    </section>
+
+    <section class="workspace" aria-label="Image analysis">
+      <div class="panel input-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">01 / INPUT</p>
+            <h2>Choose an image</h2>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Image source">
+          <button class="tab active" id="file-tab" type="button" role="tab" aria-selected="true">Upload file</button>
+          <button class="tab" id="url-tab" type="button" role="tab" aria-selected="false">Image URL</button>
+        </div>
+
+        <div id="file-source" class="source-area">
+          <label class="dropzone" for="image-file" id="dropzone">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span class="drop-title">Drop an image here</span>
+            <span class="drop-help">or <span class="browse">browse files</span></span>
+            <span class="file-types">PNG, JPG, JPEG · max 12 MB</span>
+          </label>
+          <input id="image-file" class="visually-hidden" type="file" accept="image/*">
+          <p id="file-name" class="selection-name" aria-live="polite"></p>
+        </div>
+
+        <div id="url-source" class="source-area hidden">
+          <label class="field-label" for="image-url">Direct image URL</label>
+          <input id="image-url" class="url-input" type="url" placeholder="https://example.com/chest-xray.png" autocomplete="url">
+          <p class="field-hint">Use a publicly reachable image URL. Redirects are not supported.</p>
+        </div>
+
+        <div id="preview-wrap" class="preview-wrap hidden">
+          <img id="preview" alt="Selected X-ray preview">
+          <button id="remove-image" class="remove-button" type="button" aria-label="Remove selected image">×</button>
+        </div>
+
+        <button id="analyze" class="primary-button" type="button" disabled>
+          <span>Analyze image</span><span aria-hidden="true">↗</span>
+        </button>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="panel result-panel" aria-live="polite">
+        <div class="panel-heading result-heading">
+          <div>
+            <p class="eyebrow">02 / OUTPUT</p>
+            <h2>Analysis</h2>
+          </div>
+          <span id="result-state" class="state-chip">WAITING</span>
+        </div>
+        <div id="empty-state" class="empty-state">
+          <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p>Your analysis will appear here.</p>
+        </div>
+        <div id="results" class="results hidden"></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>For research and demonstration only.</span>
+      <span>Not a diagnosis or substitute for professional medical review.</span>
+    </footer>
+  </main>
+</body>
+</html>
