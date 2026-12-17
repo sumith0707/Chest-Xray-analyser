@@ -2,3 +2,4 @@
 __pycache__/
 *.pyc
 backend/densenet121_cxr14.keras
+landing-page/firebase.js
