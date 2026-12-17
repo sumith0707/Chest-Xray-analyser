@@ -3,89 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7f5">
-  <title>X-ray analysis</title>
+  <meta name="theme-color" content="#07131f">
+  <meta name="description" content="Research prototype for chest X-ray quality screening and AI-assisted image analysis.">
+  <title>Thorax AI — Chest X-ray Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="X-ray analysis home">
-        <span class="brand-mark" aria-hidden="true">+</span>
-        <span>image study</span>
+      <a class="brand" href="/" aria-label="Thorax AI home">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5v22M5 16h22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55"/></svg></span>
+        <span class="brand-copy"><strong>THORAX<span>AI</span></strong><small>CHEST IMAGING INTELLIGENCE</small></span>
       </a>
-      <span class="tag">MODEL DEMO</span>
+      <div class="topbar-right"><span class="environment"><i></i> RESEARCH ENVIRONMENT</span><span class="version">PROTOTYPE / 01</span></div>
     </header>
 
-    <section class="intro">
-      <p class="eyebrow">CHEST X-RAY PIPELINE</p>
-      <h1>A clearer look<br>at the image.</h1>
-      <p class="subhead">Add a frontal chest X-ray to view model outputs and attention maps.</p>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> AI-ASSISTED RADIOLOGY WORKSPACE</p>
+        <h1>Clarity in every<br><span>frame.</span></h1>
+        <p class="subhead">A reliability-focused framework for chest X-ray quality screening, abnormality classification and visual model explanations.</p>
+        <div class="hero-meta"><span class="meta-dot"></span> Designed to support human review, not replace it.</div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="scan-ring ring-a"></div><div class="scan-ring ring-b"></div>
+        <div class="scan-cross cross-h"></div><div class="scan-cross cross-v"></div>
+        <div class="scan-label label-top">CXR / FRONTAL VIEW</div>
+        <div class="scan-label label-bottom">AI IMAGE REVIEW <span>●</span></div>
+        <svg class="lungs" viewBox="0 0 250 290" fill="none">
+          <path d="M121 38c-7 29-13 46-28 64-18 21-35 34-43 62-9 30-7 68 7 86 10 16 26 16 43 7 20-11 30-33 32-62l4-97" stroke="#75d8d2" stroke-width="2.3" opacity=".8"/>
+          <path d="M129 38c7 29 13 46 28 64 18 21 35 34 43 62 9 30 7 68-7 86-10 16-26 16-43 7-20-11-30-33-32-62l-4-97" stroke="#75d8d2" stroke-width="2.3" opacity=".8"/>
+          <path d="M125 28v224M102 88l23 22 23-22M125 110l-33 26m33-26 33 26M125 110v66m0-42-42 30m42-30 42 30M125 176l-30 27m30-27 30 27" stroke="#75d8d2" stroke-width="1.5" opacity=".55"/>
+          <path d="M113 34h24M125 22v24" stroke="#b1fff1" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="125" cy="145" r="3" fill="#b1fff1"/>
+        </svg>
+        <div class="scan-coordinate">14.02° N &nbsp; 75.32° E</div>
+      </div>
+    </section>
+
+    <section class="pipeline" aria-label="Analysis workflow">
+      <div class="pipeline-heading"><span>ANALYSIS PIPELINE</span><span>THREE-STAGE REVIEW</span></div>
+      <div class="pipeline-track">
+        <div class="pipeline-step"><span class="step-number">01</span><div><strong>Quality screening</strong><small>Image integrity checks</small></div></div>
+        <span class="pipeline-arrow">›</span>
+        <div class="pipeline-step"><span class="step-number">02</span><div><strong>Chest X-ray check</strong><small>Input validation</small></div></div>
+        <span class="pipeline-arrow">›</span>
+        <div class="pipeline-step"><span class="step-number">03</span><div><strong>AI classification</strong><small>Predictions &amp; CAM</small></div></div>
+      </div>
     </section>
 
     <section class="workspace" aria-label="Image analysis">
       <div class="panel input-panel">
         <div class="panel-heading">
-          <div>
-            <p class="eyebrow">01 / INPUT</p>
-            <h2>Choose an image</h2>
-          </div>
+          <div><p class="eyebrow">01 / IMAGE INPUT</p><h2>Start an analysis</h2><p class="panel-subtitle">Upload a frontal chest radiograph to begin.</p></div>
+          <span class="panel-icon">＋</span>
         </div>
-
         <div class="tabs" role="tablist" aria-label="Image source">
-          <button class="tab active" id="file-tab" type="button" role="tab" aria-selected="true">Upload file</button>
-          <button class="tab" id="url-tab" type="button" role="tab" aria-selected="false">Image URL</button>
+          <button class="tab active" id="file-tab" type="button" role="tab" aria-selected="true"><span>↑</span> Upload file</button>
+          <button class="tab" id="url-tab" type="button" role="tab" aria-selected="false"><span>↗</span> Image URL</button>
         </div>
-
         <div id="file-source" class="source-area">
           <label class="dropzone" for="image-file" id="dropzone">
-            <span class="upload-icon" aria-hidden="true">↑</span>
-            <span class="drop-title">Drop an image here</span>
-            <span class="drop-help">or <span class="browse">browse files</span></span>
-            <span class="file-types">PNG, JPG, JPEG · max 12 MB</span>
+            <span class="upload-graphic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="drop-title">Drop your X-ray image here</span>
+            <span class="drop-help">or <span class="browse">browse from device</span></span>
+            <span class="file-types">PNG · JPG · JPEG <b>MAX 12 MB</b></span>
           </label>
           <input id="image-file" class="visually-hidden" type="file" accept="image/*">
           <p id="file-name" class="selection-name" aria-live="polite"></p>
         </div>
-
         <div id="url-source" class="source-area hidden">
-          <label class="field-label" for="image-url">Direct image URL</label>
+          <label class="field-label" for="image-url">DIRECT IMAGE URL</label>
           <input id="image-url" class="url-input" type="url" placeholder="https://example.com/chest-xray.png" autocomplete="url">
-          <p class="field-hint">Use a publicly reachable image URL. Redirects are not supported.</p>
+          <p class="field-hint">Use a publicly accessible image URL. Redirects are not supported.</p>
         </div>
-
         <div id="preview-wrap" class="preview-wrap hidden">
+          <div class="preview-caption"><span>IMAGE PREVIEW</span><span>INPUT</span></div>
           <img id="preview" alt="Selected X-ray preview">
           <button id="remove-image" class="remove-button" type="button" aria-label="Remove selected image">×</button>
         </div>
-
-        <button id="analyze" class="primary-button" type="button" disabled>
-          <span>Analyze image</span><span aria-hidden="true">↗</span>
-        </button>
+        <div class="input-footnote"><span class="lock-icon">◇</span> Image is processed by the connected analysis server.</div>
+        <button id="analyze" class="primary-button" type="button" disabled><span>Run image analysis</span><span class="button-arrow">↗</span></button>
         <p id="message" class="message" role="status" aria-live="polite"></p>
       </div>
 
       <div class="panel result-panel" aria-live="polite">
         <div class="panel-heading result-heading">
-          <div>
-            <p class="eyebrow">02 / OUTPUT</p>
-            <h2>Analysis</h2>
-          </div>
-          <span id="result-state" class="state-chip">WAITING</span>
+          <div><p class="eyebrow">02 / MODEL OUTPUT</p><h2>Analysis report</h2><p class="panel-subtitle">Predictions and visual explanations.</p></div>
+          <span id="result-state" class="state-chip">AWAITING IMAGE</span>
         </div>
         <div id="empty-state" class="empty-state">
-          <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
-          <p>Your analysis will appear here.</p>
+          <div class="empty-scan"><div class="empty-scan-grid"></div><span class="empty-scan-cross">＋</span><span class="empty-scan-tag">NO SCAN LOADED</span></div>
+          <strong>Your report will appear here</strong><p>Upload an image and run the analysis to view model outputs.</p>
         </div>
         <div id="results" class="results hidden"></div>
       </div>
     </section>
 
-    <footer class="footer">
-      <span>For research and demonstration only.</span>
-      <span>Not a diagnosis or substitute for professional medical review.</span>
-    </footer>
+    <section class="trust-note"><span class="trust-symbol">i</span><p><strong>Research prototype.</strong> This tool is intended for academic research and demonstration. It does not provide a medical diagnosis and must not replace interpretation by a qualified radiologist.</p></section>
+    <footer class="footer"><span>THORAX AI <b>·</b> CHEST X-RAY ANALYSIS</span><span>BUILT FOR RESEARCH &amp; HUMAN REVIEW <span class="footer-pulse">●</span></span></footer>
   </main>
 </body>
 </html>
