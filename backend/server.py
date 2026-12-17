@@ -3,11 +3,15 @@ import binascii
 import ipaddress
 import json
 import os
+import posixpath
+import secrets
 import socket
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -17,9 +21,12 @@ import numpy as np
 
 BACKEND_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BACKEND_DIR.parent / "frontend"
+DOCTOR_DIR = BACKEND_DIR.parent / "Doctor dashboard"
+REPORTS_PATH = BACKEND_DIR / "reports_store.json"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 PORT = int(os.environ.get("PORT", "8000"))
 _pipeline = None
+_reports_lock = threading.Lock()
 
 sys.path.insert(0, str(BACKEND_DIR))
 from pipeline import XrayPipeline  # noqa: E402
@@ -95,21 +102,140 @@ def png_data_url(image):
     return "data:image/png;base64," + base64.b64encode(encoded).decode("ascii")
 
 
+def load_reports():
+    """Load persisted patient reports from disk, newest first."""
+    with _reports_lock:
+        if not REPORTS_PATH.is_file():
+            return []
+        try:
+            data = json.loads(REPORTS_PATH.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+        if not isinstance(data, list):
+            return []
+        return sorted(data, key=lambda item: str(item.get("received_at", "")), reverse=True)
+
+
+def save_reports(reports):
+    """Persist patient reports to disk atomically."""
+    with _reports_lock:
+        tmp_path = REPORTS_PATH.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(reports, indent=2), encoding="utf-8")
+        tmp_path.replace(REPORTS_PATH)
+
+
+def normalize_report_payload(payload, existing_ids):
+    """Build a canonical patient report record from an incoming JSON payload."""
+    patient_in = payload.get("patient") if isinstance(payload.get("patient"), dict) else {}
+    analysis_in = payload.get("analysis") if isinstance(payload.get("analysis"), dict) else {}
+    if not analysis_in and "probs" in payload:
+        analysis_in = payload
+
+    positive = analysis_in.get("positive")
+    if not isinstance(positive, list):
+        positive = []
+
+    review_in = payload.get("doctor_review") if isinstance(payload.get("doctor_review"), dict) else {}
+    confirmed = review_in.get("confirmed_findings")
+    if not isinstance(confirmed, list):
+        confirmed = list(positive)
+
+    now = datetime.now(timezone.utc)
+    candidate_id = str(payload.get("id") or "").strip()
+    if not candidate_id or candidate_id in existing_ids:
+        candidate_id = f"RPT-{now.strftime('%Y%m%d')}-{secrets.token_hex(2).upper()}"
+
+    return {
+        "id": candidate_id,
+        "received_at": str(payload.get("received_at") or now.isoformat()),
+        "source": str(payload.get("source") or "patient_portal"),
+        "urgent": bool(payload.get("urgent", False)),
+        "patient": {
+            "name": str(patient_in.get("name") or payload.get("patient_name") or "Unnamed Patient")[:120],
+            "age": str(patient_in.get("age") or payload.get("patient_age") or "")[:16],
+            "sex": str(patient_in.get("sex") or payload.get("patient_sex") or "")[:16],
+            "patient_id": str(patient_in.get("patient_id") or payload.get("patient_id") or "")[:64],
+            "symptoms": str(patient_in.get("symptoms") or payload.get("symptoms") or "")[:1000],
+        },
+        "analysis": {
+            "status": str(analysis_in.get("status") or "ok"),
+            "probs": analysis_in.get("probs") if isinstance(analysis_in.get("probs"), dict) else {},
+            "positive": positive,
+            "normal_candidate": bool(analysis_in.get("normal_candidate", False)),
+            "review": bool(analysis_in.get("review", False)),
+            "image": analysis_in.get("image") if isinstance(analysis_in.get("image"), str) else "",
+            "heatmaps": analysis_in.get("heatmaps") if isinstance(analysis_in.get("heatmaps"), list) else [],
+        },
+        "doctor_review": {
+            "status": str(review_in.get("status") or "pending"),
+            "disposition": str(review_in.get("disposition") or ""),
+            "confirmed_findings": confirmed,
+            "notes": str(review_in.get("notes") or "")[:4000],
+            "doctor_name": str(review_in.get("doctor_name") or "Dr. Attending")[:120],
+            "reviewed_at": review_in.get("reviewed_at"),
+        },
+    }
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(FRONTEND_DIR), **kwargs)
 
+    def translate_path(self, path):
+        clean_path = urllib.parse.urlparse(path).path
+        if clean_path.startswith("/doctor/"):
+            rel = clean_path[len("/doctor/"):]
+            base_dir = DOCTOR_DIR
+        else:
+            rel = clean_path.lstrip("/")
+            base_dir = FRONTEND_DIR
+        parts = [p for p in posixpath.normpath("/" + rel).split("/") if p and p not in (".", "..")]
+        target = base_dir
+        for part in parts:
+            target = target / part
+        return str(target)
+
+    def _read_json_body(self, max_bytes=MAX_IMAGE_BYTES * 2):
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > max_bytes:
+            raise ValueError("Request body is empty or too large.")
+        payload = json.loads(self.rfile.read(length))
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid JSON object.")
+        return payload
+
+    def do_GET(self):
+        parsed_path = urllib.parse.urlparse(self.path).path
+        if parsed_path == "/doctor":
+            self.send_response(302)
+            self.send_header("Location", "/doctor/")
+            self.end_headers()
+            return
+        if parsed_path == "/api/reports":
+            self._json(200, {"reports": load_reports()})
+            return
+        super().do_GET()
+
     def do_POST(self):
-        if self.path != "/api/analyze":
+        parsed_path = urllib.parse.urlparse(self.path).path
+        if parsed_path == "/api/reports":
+            try:
+                payload = self._read_json_body()
+                reports = load_reports()
+                existing_ids = {str(r.get("id")) for r in reports}
+                record = normalize_report_payload(payload, existing_ids)
+                reports.insert(0, record)
+                save_reports(reports)
+                self._json(201, {"report": record})
+            except (ValueError, json.JSONDecodeError) as exc:
+                self._json(400, {"error": str(exc)})
+            return
+
+        if parsed_path != "/api/analyze":
             self.send_error(404)
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_IMAGE_BYTES * 2:
-                raise ValueError("Request body is empty or too large.")
-            payload = json.loads(self.rfile.read(length))
-            if not isinstance(payload, dict):
-                raise ValueError("Invalid request.")
+            payload = self._read_json_body()
 
             if payload.get("url"):
                 image_data = image_from_url(str(payload["url"]).strip())
@@ -155,6 +281,48 @@ class Handler(SimpleHTTPRequestHandler):
             self.log_error("Analysis failed: %s", exc)
             self._json(500, {"error": "Analysis failed. Check the backend console for details."})
 
+    def do_PATCH(self):
+        parsed_path = urllib.parse.urlparse(self.path).path
+        if not parsed_path.startswith("/api/reports/"):
+            self.send_error(404)
+            return
+        report_id = urllib.parse.unquote(parsed_path[len("/api/reports/"):]).strip()
+        try:
+            payload = self._read_json_body(max_bytes=1024 * 1024)
+            reports = load_reports()
+            target = next((r for r in reports if r.get("id") == report_id), None)
+            if target is None:
+                self._json(404, {"error": "Report not found."})
+                return
+            if "urgent" in payload:
+                target["urgent"] = bool(payload["urgent"])
+            if isinstance(payload.get("doctor_review"), dict):
+                rev = target.setdefault("doctor_review", {})
+                incoming = payload["doctor_review"]
+                for key in ("status", "disposition", "notes", "doctor_name", "reviewed_at"):
+                    if key in incoming:
+                        rev[key] = incoming[key]
+                if isinstance(incoming.get("confirmed_findings"), list):
+                    rev["confirmed_findings"] = incoming["confirmed_findings"]
+            save_reports(reports)
+            self._json(200, {"report": target})
+        except (ValueError, json.JSONDecodeError) as exc:
+            self._json(400, {"error": str(exc)})
+
+    def do_DELETE(self):
+        parsed_path = urllib.parse.urlparse(self.path).path
+        if not parsed_path.startswith("/api/reports/"):
+            self.send_error(404)
+            return
+        report_id = urllib.parse.unquote(parsed_path[len("/api/reports/"):]).strip()
+        reports = load_reports()
+        filtered = [r for r in reports if r.get("id") != report_id]
+        if len(filtered) == len(reports):
+            self._json(404, {"error": "Report not found."})
+            return
+        save_reports(filtered)
+        self._json(200, {"deleted": report_id})
+
     def _json(self, status, value):
         body = json.dumps(value).encode("utf-8")
         self.send_response(status)
@@ -173,6 +341,7 @@ if __name__ == "__main__":
         raise SystemExit("Frontend folder not found: %s" % FRONTEND_DIR)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print("X-ray demo available at http://127.0.0.1:%d" % PORT)
+    print("Doctor dashboard available at http://127.0.0.1:%d/doctor/" % PORT)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

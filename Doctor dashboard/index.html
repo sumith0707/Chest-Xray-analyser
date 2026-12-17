@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07131f">
+  <meta name="description" content="Thorax AI Doctor Dashboard for reviewing patient chest X-ray analysis reports, CAM attention maps, and clinical sign-off.">
+  <title>Thorax AI — Doctor Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" id="brand-home" href="./" aria-label="Thorax AI Doctor Dashboard">
+        <span class="brand-mark">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 5v22M5 16h22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>THORAX<span>AI</span></strong>
+          <small>DOCTOR REVIEW WORKSTATION</small>
+        </span>
+      </a>
+
+      <div class="topbar-right">
+        <span class="environment" id="sync-indicator"><i></i> <span id="sync-label">CLINICAL QUEUE</span></span>
+        <span class="version">MD WORKBENCH</span>
+      </div>
+    </header>
+
+    <section class="dashboard-header">
+      <div class="header-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> PHYSICIAN TRIAGE &amp; REPORT INBOX</p>
+        <h1>Patient Report <span>Review.</span></h1>
+        <p class="subhead">Inspect incoming patient chest X-ray analyses, verify model probabilities against calibrated thresholds, examine Grad-CAM attention maps, and record your clinical assessment.</p>
+      </div>
+      <div class="header-actions">
+        <label class="secondary-button" for="import-report-file" title="Import a patient report JSON file">
+          <span>↓</span> Import Report JSON
+        </label>
+        <input id="import-report-file" class="visually-hidden" type="file" accept=".json,application/json">
+        <button id="refresh-queue" class="secondary-button" type="button">
+          <span>↻</span> Refresh Queue
+        </button>
+        <button id="load-samples" class="secondary-button subtle-button" type="button" title="Restore built-in sample patient reports">
+          <span>＋</span> Load Sample Cases
+        </button>
+      </div>
+    </section>
+
+    <section class="kpi-strip" aria-label="Report queue summary">
+      <div class="kpi-heading">
+        <span>QUEUE OVERVIEW</span>
+        <span id="last-updated">SYNCING…</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-number" id="kpi-total">0</span>
+          <div>
+            <strong>Total reports</strong>
+            <small>Received in inbox</small>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-number kpi-teal" id="kpi-pending">0</span>
+          <div>
+            <strong>Pending review</strong>
+            <small>Awaiting physician sign-off</small>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-number kpi-amber" id="kpi-flagged">0</span>
+          <div>
+            <strong>Flagged / Review</strong>
+            <small>Above-threshold or contradictory</small>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-number kpi-green" id="kpi-signed">0</span>
+          <div>
+            <strong>Signed off</strong>
+            <small>Completed clinical review</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="doctor-workspace" aria-label="Patient reports and clinical review">
+      <aside class="panel inbox-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">01 / INCOMING REPORTS</p>
+            <h2>Patient inbox</h2>
+            <p class="panel-subtitle">Select a patient submission to inspect.</p>
+          </div>
+          <span class="state-chip" id="inbox-count-chip">0 CASES</span>
+        </div>
+
+        <div class="inbox-controls">
+          <div class="search-wrap">
+            <input id="search-input" class="search-input" type="search" placeholder="Search patient, ID, symptom, or finding…">
+          </div>
+          <div class="filter-row" role="tablist" aria-label="Filter reports">
+            <button class="filter-pill active" data-filter="all" type="button">All</button>
+            <button class="filter-pill" data-filter="pending" type="button">Pending</button>
+            <button class="filter-pill" data-filter="flagged" type="button">Flagged</button>
+            <button class="filter-pill" data-filter="normal" type="button">Normal</button>
+            <button class="filter-pill" data-filter="signed_off" type="button">Signed Off</button>
+          </div>
+        </div>
+
+        <div id="report-list" class="report-list" role="listbox" aria-label="Incoming patient reports"></div>
+        <div id="inbox-empty" class="inbox-empty hidden">
+          <p>No reports match the current filter.</p>
+          <button id="clear-filters" class="text-link" type="button">Reset filters</button>
+        </div>
+      </aside>
+
+      <section class="panel detail-panel" aria-live="polite">
+        <div class="panel-heading detail-heading">
+          <div>
+            <p class="eyebrow">02 / CLINICAL EVALUATION</p>
+            <h2>Radiology report detail</h2>
+            <p class="panel-subtitle">Model outputs, heatmaps, and physician sign-off.</p>
+          </div>
+          <span id="detail-status-chip" class="state-chip">NO CASE SELECTED</span>
+        </div>
+
+        <div id="detail-empty" class="empty-state">
+          <div class="empty-scan">
+            <div class="empty-scan-grid"></div>
+            <span class="empty-scan-cross">＋</span>
+            <span class="empty-scan-tag">SELECT A REPORT</span>
+          </div>
+          <strong>No patient report selected</strong>
+          <p>Choose an incoming patient report from the inbox or import a report JSON file to begin clinical review.</p>
+        </div>
+
+        <div id="detail-content" class="detail-content hidden"></div>
+      </section>
+    </section>
+
+    <section class="trust-note">
+      <span class="trust-symbol">i</span>
+      <p><strong>Clinical decision support prototype.</strong> AI probabilities and Grad-CAM attention maps are generated by a research model to assist triage and human review. Final interpretation and patient management remain the responsibility of a qualified physician.</p>
+    </section>
+
+    <footer class="footer">
+      <span>THORAX AI <b>·</b> DOCTOR REVIEW WORKSTATION</span>
+      <span>BUILT FOR RESEARCH &amp; HUMAN REVIEW <span class="footer-pulse">●</span></span>
+    </footer>
+  </main>
+
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Enlarged radiograph view">
+    <div class="lightbox-backdrop"></div>
+    <div class="lightbox-dialog">
+      <div class="lightbox-bar">
+        <span id="lightbox-title">IMAGE INSPECTION</span>
+        <button id="lightbox-close" class="remove-button" type="button" aria-label="Close enlarged view">×</button>
+      </div>
+      <img id="lightbox-img" alt="Enlarged radiograph">
+      <p id="lightbox-caption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>

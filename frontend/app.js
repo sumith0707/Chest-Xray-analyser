@@ -15,6 +15,8 @@ const results = document.querySelector("#results");
 const emptyState = document.querySelector("#empty-state");
 const resultState = document.querySelector("#result-state");
 
+const REPORT_STORAGE_KEY = "thorax_ai_reports_v1";
+
 let source = "file";
 let selectedFile = null;
 let previewObjectUrl = null;
@@ -183,8 +185,155 @@ function renderResults(data) {
   disclaimer.className = "disclaimer";
   disclaimer.textContent = "Attention maps show where the model looked, not a diagnosis. These outputs are for research and demonstration only.";
   results.append(disclaimer);
+  results.append(buildSendToDoctorCard(data));
   results.classList.remove("hidden");
   emptyState.classList.add("hidden");
+}
+
+function buildSendToDoctorCard(data) {
+  const card = document.createElement("div");
+  card.className = "send-doctor-card";
+
+  const head = document.createElement("div");
+  head.className = "send-doctor-head";
+  const title = document.createElement("strong");
+  title.textContent = "Send report to Doctor Dashboard";
+  const tag = document.createElement("span");
+  tag.textContent = "PHYSICIAN HANDOFF";
+  head.append(title, tag);
+
+  const grid = document.createElement("div");
+  grid.className = "send-doctor-grid";
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "send-input";
+  nameInput.placeholder = "Patient full name";
+
+  const ageInput = document.createElement("input");
+  ageInput.type = "number";
+  ageInput.min = "0";
+  ageInput.max = "120";
+  ageInput.className = "send-input";
+  ageInput.placeholder = "Age";
+
+  const sexSelect = document.createElement("select");
+  sexSelect.className = "send-select";
+  for (const [val, label] of [["", "Sex"], ["M", "Male"], ["F", "Female"], ["Other", "Other"]]) {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = label;
+    sexSelect.append(opt);
+  }
+  grid.append(nameInput, ageInput, sexSelect);
+
+  const symptomsInput = document.createElement("textarea");
+  symptomsInput.className = "send-textarea";
+  symptomsInput.placeholder = "Patient symptoms or reason for X-ray (optional)…";
+
+  const actions = document.createElement("div");
+  actions.className = "send-doctor-actions";
+
+  const sendBtn = document.createElement("button");
+  sendBtn.type = "button";
+  sendBtn.className = "send-primary";
+  sendBtn.textContent = "Send to Doctor Dashboard";
+
+  const downloadBtn = document.createElement("button");
+  downloadBtn.type = "button";
+  downloadBtn.className = "send-secondary";
+  downloadBtn.textContent = "Download Report JSON";
+
+  const statusLine = document.createElement("p");
+  statusLine.className = "send-status hidden";
+
+  function buildPayload() {
+    return {
+      source: "patient_portal",
+      urgent: Boolean(data.review),
+      patient: {
+        name: nameInput.value.trim() || "Patient Submission",
+        age: ageInput.value.trim(),
+        sex: sexSelect.value,
+        symptoms: symptomsInput.value.trim()
+      },
+      analysis: data
+    };
+  }
+
+  downloadBtn.addEventListener("click", () => {
+    const payload = buildPayload();
+    payload.id = "RPT-" + Date.now().toString(36).toUpperCase();
+    payload.received_at = new Date().toISOString();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${payload.id}-xray-report.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  sendBtn.addEventListener("click", async () => {
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Sending…";
+    statusLine.className = "send-status";
+    statusLine.replaceChildren();
+
+    const payload = buildPayload();
+    let savedReport = null;
+
+    if (window.location.protocol.startsWith("http")) {
+      try {
+        const res = await fetch("/api/reports", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const json = await res.json();
+          savedReport = json.report || null;
+        }
+      } catch {
+        // Fall back to localStorage below
+      }
+    }
+
+    if (!savedReport) {
+      savedReport = {
+        ...payload,
+        id: "RPT-" + Date.now().toString(36).toUpperCase(),
+        received_at: new Date().toISOString(),
+        doctor_review: {
+          status: "pending",
+          disposition: "",
+          confirmed_findings: [...(data.positive || [])],
+          notes: "",
+          doctor_name: "Dr. Attending",
+          reviewed_at: null
+        }
+      };
+    }
+
+    try {
+      const existing = JSON.parse(localStorage.getItem(REPORT_STORAGE_KEY) || "[]");
+      const list = Array.isArray(existing) ? existing.filter(r => r.id !== savedReport.id) : [];
+      list.unshift(savedReport);
+      localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    statusLine.textContent = `Report sent to your doctor (${savedReport.id}).`;
+    statusLine.classList.remove("hidden");
+
+    sendBtn.textContent = "Sent to Doctor ✓";
+    sendBtn.disabled = false;
+  });
+
+  actions.append(sendBtn, downloadBtn);
+  card.append(head, grid, symptomsInput, actions, statusLine);
+  return card;
 }
 
 async function analyze() {
