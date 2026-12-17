@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07131f" />
+    <title>Create account — Thorax AI</title>
+    <link rel="stylesheet" href="landing.css" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-card">
+      <a class="brand auth-brand" href="index.html" aria-label="Thorax AI home">
+        <span class="brand-symbol" aria-hidden="true">
+          <svg viewBox="0 0 40 40">
+            <path
+              d="M20 5v30M5 20h30"
+              stroke="currentColor"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              opacity=".65"
+            />
+          </svg>
+        </span>
+        <span class="brand-word">THORAX<span>AI</span><small>RESEARCH WORKSPACE</small></span>
+      </a>
+
+      <p class="kicker"><span></span> CREATE YOUR ACCOUNT</p>
+      <h1>Get started with Thorax AI</h1>
+      <p class="auth-intro">Create an account to continue to the research workspace.</p>
+
+      <form id="signupForm" class="auth-form">
+        <label for="name">FULL NAME</label>
+        <input
+          type="text"
+          id="name"
+          name="name"
+          placeholder="Enter your name"
+          autocomplete="name"
+          required
+        />
+
+        <label for="email">EMAIL ADDRESS</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          placeholder="you@example.com"
+          autocomplete="email"
+          required
+        />
+
+        <label for="password">PASSWORD</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          placeholder="At least 6 characters"
+          minlength="6"
+          autocomplete="new-password"
+          required
+        />
+
+        <label for="role">ACCOUNT TYPE</label>
+        <select id="role" name="role" required>
+          <option value="" selected disabled>Select your role</option>
+          <option value="patient">Patient</option>
+          <option value="doctor">Doctor</option>
+        </select>
+
+        <p id="message" class="auth-message" role="status" aria-live="polite"></p>
+        <button class="button-primary auth-submit" type="submit">
+          <span>Create account</span><span>↗</span>
+        </button>
+      </form>
+
+      <p class="auth-switch">
+        Already have an account? <a href="login.html">Log in</a>
+      </p>
+    </main>
+    <script type="module" src="signup.js"></script>
+  </body>
+</html>
