@@ -1,0 +1,337 @@
+<!-- @format -->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07131f" />
+    <meta
+      name="description"
+      content="Thorax AI is an academic prototype for AI-assisted chest X-ray quality screening, classification and visual review."
+    />
+    <title>Thorax AI — See the Image. Understand the Process.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="landing.css" />
+  </head>
+  <body id="top">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="Thorax AI home">
+        <span class="brand-symbol" aria-hidden="true"
+          ><svg viewBox="0 0 40 40">
+            <path
+              d="M20 5v30M5 20h30"
+              stroke="currentColor"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              opacity=".65"
+            /></svg
+        ></span>
+        <span class="brand-word"
+          >THORAX<span>AI</span><small>CHEST IMAGING RESEARCH</small></span
+        >
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#about">About</a><a href="#workflow">How it works</a
+        ><a href="#features">Capabilities</a>
+      </nav>
+      <div class="account-actions">
+        <a class="login-link" href="login.html">Log in</a>
+        <a class="signup-button" href="signup.html">
+          Create account <span>↗</span>
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-grid" aria-hidden="true"></div>
+        <div class="hero-copy">
+          <p class="kicker">
+            <span></span> AN AI-ASSISTED CHEST X-RAY WORKSPACE
+          </p>
+          <h1>Look closer.<br /><em>Review smarter.</em></h1>
+          <p class="hero-intro">
+            A research prototype exploring how artificial intelligence can
+            support the chest X-ray review process, from image quality checks to
+            model predictions and visual explanations.
+          </p>
+          <div class="hero-buttons">
+            <a class="button-primary" href="signup.html">
+              Explore the analyzer <span>↗</span>
+            </a>
+            <a class="button-quiet" href="#about"
+              >Discover Thorax AI <span>↓</span></a
+            >
+          </div>
+          <div class="hero-footnote">
+            <span class="pulse-dot"></span> Built for learning, research and
+            human review.
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="image-frame image-frame-main">
+            <img
+              src="../frontend/chest-xray-landing.gif"
+              alt="Animated frontal chest X-ray image"
+            />
+            <div class="frame-top">
+              <span>FIG. 01 / CHEST RADIOGRAPH</span><span>FRONTAL VIEW</span>
+            </div>
+            <div class="frame-bottom">
+              <span>THORAX AI <b>•</b> VISUAL REVIEW</span
+              ><span class="frame-coord">01 — 03</span>
+            </div>
+          </div>
+          <div class="floating-readout readout-a">
+            <span class="readout-dot"></span>
+            <div>
+              <small>IMAGE INTEGRITY</small><strong>Quality screening</strong>
+            </div>
+          </div>
+          <div class="floating-readout readout-b">
+            <span class="readout-icon">⌁</span>
+            <div>
+              <small>MODEL OUTPUT</small><strong>Visual explanations</strong>
+            </div>
+          </div>
+          <div class="hero-index">01<span> / 03</span></div>
+        </div>
+        <div class="hero-side-note">
+          MEDICAL IMAGING<br />× MACHINE LEARNING
+        </div>
+      </section>
+
+      <section class="intro-band" id="about">
+        <div class="band-label">01 / THE PROJECT</div>
+        <div class="intro-copy">
+          <h2>
+            Making the analysis process<br /><span>easier to follow.</span>
+          </h2>
+          <p>
+            Thorax AI brings several stages of an experimental chest X-ray
+            analysis pipeline into one workspace. It is designed to show not
+            just a model output, but also the checks and visual context around
+            that output.
+          </p>
+        </div>
+        <div class="intro-image">
+          <img
+            src="../frontend/chest-xray-hero.png"
+            alt="Chest X-ray radiograph used as a visual example"
+          />
+          <span>CHEST X-RAY / SAMPLE VISUAL</span>
+        </div>
+      </section>
+
+      <section class="workflow-section" id="workflow">
+        <div class="section-topline">
+          <span>02 / HOW IT WORKS</span><span>FROM IMAGE TO REVIEW</span>
+        </div>
+        <div class="section-heading">
+          <h2>Three stages.<br /><span>One connected workflow.</span></h2>
+          <p>
+            The application organizes the analysis into sequential steps,
+            helping users understand what happens before and after model
+            inference.
+          </p>
+        </div>
+        <div class="workflow-list">
+          <article class="workflow-item">
+            <div class="workflow-number">01</div>
+            <div class="workflow-visual quality-visual" aria-hidden="true">
+              <div class="mini-image">
+                <span class="corner c1"></span><span class="corner c2"></span
+                ><span class="corner c3"></span><span class="corner c4"></span>
+                <div class="mini-wave"></div>
+              </div>
+              <div class="quality-check"><b>✓</b><span>INPUT CHECK</span></div>
+            </div>
+            <div class="workflow-text">
+              <p class="step-tag">FIRST / IMAGE INTEGRITY</p>
+              <h3>Quality screening</h3>
+              <p>
+                Checks whether the submitted image meets the pipeline's basic
+                image requirements before further processing.
+              </p>
+            </div>
+            <div class="workflow-arrow">↗</div>
+          </article>
+          <article class="workflow-item">
+            <div class="workflow-number">02</div>
+            <div class="workflow-visual validation-visual" aria-hidden="true">
+              <div class="chest-outline">
+                <svg viewBox="0 0 180 150">
+                  <path
+                    d="M90 10v126M90 28C69 16 53 23 42 43c-11 20-12 55-4 75 8 17 25 18 39 6 10-9 13-25 13-44M90 28c21-12 37-5 48 15 11 20 12 55 4 75-8 17-25 18-39 6-10-9-13-25-13-44"
+                    fill="none"
+                    stroke="#7bd8ce"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M48 34Q90 50 132 34M39 54Q90 70 141 54M37 76Q90 91 143 76M42 98Q90 111 138 98"
+                    fill="none"
+                    stroke="#477e85"
+                    stroke-width="1.2"
+                    opacity=".8"
+                  />
+                </svg>
+              </div>
+              <span class="validation-label">CHEST REGION</span>
+            </div>
+            <div class="workflow-text">
+              <p class="step-tag">SECOND / INPUT VALIDATION</p>
+              <h3>Chest X-ray validation</h3>
+              <p>
+                Checks whether the uploaded image is suitable for the chest
+                X-ray workflow, helping filter out unsuitable inputs.
+              </p>
+            </div>
+            <div class="workflow-arrow">↗</div>
+          </article>
+          <article class="workflow-item">
+            <div class="workflow-number">03</div>
+            <div class="workflow-visual explain-visual" aria-hidden="true">
+              <div class="heatmap-card">
+                <div class="heatmap-lung left"></div>
+                <div class="heatmap-lung right"></div>
+                <div class="heatmap-glow"></div>
+              </div>
+              <div class="map-caption"><span></span> ATTENTION MAP</div>
+            </div>
+            <div class="workflow-text">
+              <p class="step-tag">THIRD / MODEL REVIEW</p>
+              <h3>Predictions &amp; visual explanations</h3>
+              <p>
+                Displays classification outputs and class activation maps (CAM)
+                to help illustrate regions influencing the model's response.
+              </p>
+            </div>
+            <div class="workflow-arrow">↗</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="capabilities" id="features">
+        <div class="capability-heading">
+          <div class="section-topline">
+            <span>03 / WHAT'S INSIDE</span><span>PLATFORM CAPABILITIES</span>
+          </div>
+          <h2>A closer look at<br /><span>the workspace.</span></h2>
+        </div>
+        <div class="capability-grid">
+          <article class="capability-card capability-wide">
+            <div class="capability-copy">
+              <span class="cap-number">A / INPUT</span>
+              <h3>Upload an image<br />or provide a URL.</h3>
+              <p>
+                Start an analysis using a supported local image file or an image
+                hosted at a public URL.
+              </p>
+            </div>
+            <div class="upload-illustration">
+              <div class="upload-cloud">↑</div>
+              <b>DROP IMAGE HERE</b><small>OR ENTER IMAGE URL</small>
+              <div class="upload-bar"></div>
+            </div>
+          </article>
+          <article class="capability-card">
+            <span class="cap-number">B / REVIEW</span>
+            <div class="report-illustration">
+              <div class="report-line long"></div>
+              <div class="report-line"></div>
+              <div class="report-line short"></div>
+              <div class="report-pill"></div>
+            </div>
+            <h3>Understand the result.</h3>
+            <p>
+              Review prediction summaries and supporting visual output in one
+              place.
+            </p>
+          </article>
+          <article class="capability-card">
+            <span class="cap-number">C / EXPLAIN</span>
+            <div class="explain-illustration">
+              <div class="explain-image"></div>
+              <div class="explain-legend"><i></i><i></i><i></i></div>
+            </div>
+            <h3>See visual context.</h3>
+            <p>
+              Explore model-generated heatmaps alongside the original image.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="closing">
+        <div class="closing-art">
+          <img
+            src="../frontend/chest-xray-hero.gif"
+            alt="Chest X-ray image preview"
+          /><span>THORAX AI / RESEARCH PROTOTYPE</span>
+        </div>
+        <div class="closing-copy">
+          <p class="kicker"><span></span> STEP INTO THE WORKSPACE</p>
+          <h2>Start with the image.<br /><em>Follow every step.</em></h2>
+          <p>
+            Explore the current Thorax AI prototype and its chest X-ray analysis
+            workflow.
+          </p>
+          <a class="button-primary" href="signup.html">
+            Get started <span>↗</span>
+          </a>
+        </div>
+      </section>
+
+      <aside class="disclaimer">
+        <span>IMPORTANT NOTE</span>
+        <p>
+          Thorax AI is an academic research prototype for demonstration and
+          learning. It is not a medical device, does not provide a diagnosis,
+          and must not replace assessment by a qualified healthcare
+          professional.
+        </p>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" href="index.html"
+        ><span class="brand-symbol" aria-hidden="true"
+          ><svg viewBox="0 0 40 40">
+            <path
+              d="M20 5v30M5 20h30"
+              stroke="currentColor"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              opacity=".65"
+            /></svg></span
+        ><span class="brand-word"
+          >THORAX<span>AI</span><small>CHEST IMAGING RESEARCH</small></span
+        ></a
+      ><span>AN ACADEMIC AI PROJECT <b>•</b> BUILT FOR HUMAN REVIEW</span
+      ><a href="#top" class="back-top">BACK TO TOP ↑</a>
+    </footer>
+
+  </body>
+</html>
