@@ -1,3 +1,12 @@
+import { auth, db } from "/firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { collection, query, where, onSnapshot, doc, getDoc, updateDoc }
+  from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+let currentDoctor = null;           // { uid, name, specialty } from the "doctors" collection
+let DOCTOR_NAME = "Dr. Attending";  // replaced by the signed-in doctor's name
+let unsubscribeReports = null;
+
 const STORAGE_KEY = "thorax_ai_reports_v1";
 const SEEDED_FLAG_KEY = "thorax_ai_samples_seeded_v1";
 
@@ -444,53 +453,65 @@ function normalizeReport(raw) {
       disposition: review.disposition || "",
       confirmed_findings: Array.isArray(review.confirmed_findings) ? review.confirmed_findings : [...positive],
       notes: review.notes || "",
-      doctor_name: review.doctor_name || "Dr. Attending",
+      doctor_name: review.doctor_name || DOCTOR_NAME,
       reviewed_at: review.reviewed_at || null,
     },
   };
 }
 
-async function fetchReports() {
-  let loadedFromServer = false;
-  if (window.location.protocol.startsWith("http")) {
-    try {
-      const res = await fetch("/api/reports", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const serverReports = (data.reports || []).map(normalizeReport);
-        state.reports = serverReports;
-        state.serverOnline = true;
-        loadedFromServer = true;
-        saveLocalReports(serverReports);
+function hiddenKey() {
+  return "thorax_hidden_reports_" + (currentDoctor ? currentDoctor.uid : "anon");
+}
+
+function loadHidden() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(hiddenKey()) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function docToReport(snapshotDoc) {
+  const data = snapshotDoc.data();
+  const created = data.createdAt && typeof data.createdAt.toDate === "function"
+    ? data.createdAt.toDate().toISOString()
+    : undefined;
+  return normalizeReport({ ...data, id: snapshotDoc.id, received_at: data.received_at || created });
+}
+
+// Live inbox: reports whose doctorIds contain this doctor's uid. Firestore rules enforce the same condition.
+function fetchReports() {
+  return new Promise((resolve) => {
+    if (!currentDoctor) { resolve(); return; }
+    if (unsubscribeReports) unsubscribeReports();
+    const q = query(collection(db, "reports"), where("doctorIds", "array-contains", currentDoctor.uid));
+    let first = true;
+    unsubscribeReports = onSnapshot(q, (snap) => {
+      const hidden = loadHidden();
+      state.reports = snap.docs.filter((d) => !hidden.has(d.id)).map(docToReport);
+      state.serverOnline = true;
+      updateSyncBadge();
+      sortReports();
+      if (!state.selectedId || !state.reports.some((r) => r.id === state.selectedId)) {
+        state.selectedId = state.reports[0]?.id || null;
       }
-    } catch {
+      const active = document.activeElement;
+      const typing = active && els.detailContent.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+      if (typing) {
+        renderKpis();          // do not rebuild the form while the doctor is typing
+        renderInbox();
+      } else {
+        renderAll();
+      }
+      if (first) { first = false; resolve(); }
+    }, (err) => {
+      console.error(err);
       state.serverOnline = false;
-    }
-  }
-
-  if (loadedFromServer) {
-    if (!state.reports.length && !localStorage.getItem(SEEDED_FLAG_KEY)) {
-      localStorage.setItem(SEEDED_FLAG_KEY, "1");
-      await loadSampleCases(true);
-      return;
-    }
-  } else {
-    state.serverOnline = false;
-    let local = loadLocalReports().map(normalizeReport);
-    if (!local.length && !localStorage.getItem(SEEDED_FLAG_KEY)) {
-      localStorage.setItem(SEEDED_FLAG_KEY, "1");
-      local = buildSampleReports();
-      saveLocalReports(local);
-    }
-    state.reports = local;
-  }
-
-  updateSyncBadge();
-  sortReports();
-  if (!state.selectedId || !state.reports.some((r) => r.id === state.selectedId)) {
-    state.selectedId = state.reports[0]?.id || null;
-  }
-  renderAll();
+      updateSyncBadge();
+      showToast("Could not load reports: " + (err.code || err.message));
+      if (first) { first = false; resolve(); }
+    });
+  });
 }
 
 function sortReports() {
@@ -500,10 +521,10 @@ function sortReports() {
 function updateSyncBadge() {
   if (state.serverOnline) {
     els.syncIndicator.classList.remove("offline");
-    els.syncLabel.textContent = "SERVER SYNCED";
+    els.syncLabel.textContent = "LIVE · FIRESTORE";
   } else {
     els.syncIndicator.classList.add("offline");
-    els.syncLabel.textContent = "LOCAL STORAGE MODE";
+    els.syncLabel.textContent = "OFFLINE";
   }
   els.lastUpdated.textContent = "UPDATED " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -685,46 +706,28 @@ function closeLightbox() {
 }
 
 async function persistReportUpdate(report, successMessage) {
-  saveLocalReports(state.reports);
-  if (state.serverOnline && window.location.protocol.startsWith("http")) {
-    try {
-      const res = await fetch(`/api/reports/${encodeURIComponent(report.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          urgent: report.urgent,
-          doctor_review: report.doctor_review,
-        }),
-      });
-      if (res.ok) {
-        const payload = await res.json();
-        if (payload.report) {
-          const idx = state.reports.findIndex((r) => r.id === report.id);
-          if (idx >= 0) state.reports[idx] = normalizeReport(payload.report);
-          saveLocalReports(state.reports);
-        }
-      }
-    } catch {
-      // Kept in localStorage even if server request fails
-    }
+  try {
+    await updateDoc(doc(db, "reports", report.id), {
+      urgent: Boolean(report.urgent),
+      doctor_review: report.doctor_review,
+    });
+    if (successMessage) showToast(successMessage);
+  } catch (err) {
+    console.error(err);
+    showToast("Could not save: " + (err.code === "permission-denied" ? "permission denied" : (err.message || "error")));
   }
   renderAll();
-  if (successMessage) showToast(successMessage);
 }
 
 async function deleteReport(reportId) {
+  // Reports belong to the patient's record, so a doctor can only hide one from their own inbox.
+  const hidden = loadHidden();
+  hidden.add(reportId);
+  try { localStorage.setItem(hiddenKey(), JSON.stringify([...hidden])); } catch { /* ignore */ }
   state.reports = state.reports.filter((r) => r.id !== reportId);
-  saveLocalReports(state.reports);
-  if (state.serverOnline && window.location.protocol.startsWith("http")) {
-    try {
-      await fetch(`/api/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" });
-    } catch {
-      // Ignore offline error
-    }
-  }
   state.selectedId = state.reports[0]?.id || null;
   renderAll();
-  showToast("Report removed from inbox.");
+  showToast("Report hidden from your inbox (the patient's record is kept).");
 }
 
 function exportReportJson(report) {
@@ -1009,7 +1012,7 @@ function renderDetail() {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     report.doctor_review.disposition = dispositionSelect.value;
-    report.doctor_review.doctor_name = doctorInput.value.trim() || "Dr. Attending";
+    report.doctor_review.doctor_name = doctorInput.value.trim() || DOCTOR_NAME;
     report.doctor_review.notes = notesTextarea.value.trim();
     report.doctor_review.status = "signed_off";
     report.doctor_review.reviewed_at = new Date().toISOString();
@@ -1064,7 +1067,7 @@ function renderDetail() {
   doctorInput.type = "text";
   doctorInput.className = "form-input";
   doctorInput.placeholder = "Dr. Attending";
-  doctorInput.value = report.doctor_review.doctor_name || "Dr. Attending";
+  doctorInput.value = report.doctor_review.doctor_name || DOCTOR_NAME;
   docGroup.append(docLabel, doctorInput);
 
   grid2.append(dispGroup, docGroup);
@@ -1134,7 +1137,7 @@ function renderDetail() {
   draftBtn.textContent = "Save Draft";
   draftBtn.addEventListener("click", () => {
     report.doctor_review.disposition = dispositionSelect.value;
-    report.doctor_review.doctor_name = doctorInput.value.trim() || "Dr. Attending";
+    report.doctor_review.doctor_name = doctorInput.value.trim() || DOCTOR_NAME;
     report.doctor_review.notes = notesTextarea.value.trim();
     if (report.doctor_review.status !== "signed_off") {
       report.doctor_review.status = "pending";
@@ -1173,98 +1176,12 @@ function renderAll() {
 }
 
 async function importReportFile(file) {
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const parsed = JSON.parse(text);
-    const items = Array.isArray(parsed) ? parsed : [parsed];
-    let added = 0;
-
-    for (const item of items) {
-      if (!item || typeof item !== "object") continue;
-      const report = normalizeReport(item);
-      report.source = "imported_json";
-
-      if (state.serverOnline && window.location.protocol.startsWith("http")) {
-        try {
-          const res = await fetch("/api/reports", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(report),
-          });
-          if (res.ok) {
-            const saved = await res.json();
-            if (saved.report) {
-              const normalized = normalizeReport(saved.report);
-              state.reports.unshift(normalized);
-              state.selectedId = normalized.id;
-              added++;
-              continue;
-            }
-          }
-        } catch {
-          // Fall back to local insertion
-        }
-      }
-
-      if (state.reports.some((r) => r.id === report.id)) {
-        report.id = `${report.id}-${Math.floor(Math.random() * 900 + 100)}`;
-      }
-      state.reports.unshift(report);
-      state.selectedId = report.id;
-      added++;
-    }
-
-    sortReports();
-    saveLocalReports(state.reports);
-    renderAll();
-    showToast(added ? `Imported ${added} patient report${added > 1 ? "s" : ""}.` : "No valid report found in file.");
-  } catch {
-    showToast("Could not parse JSON report file.");
-  } finally {
-    els.importInput.value = "";
-  }
+  showToast("Importing is disabled: reports now arrive from patients through Firestore.");
+  els.importInput.value = "";
 }
 
 async function loadSampleCases(silent = false) {
-  const samples = buildSampleReports();
-  const existingIds = new Set(state.reports.map((r) => r.id));
-  let added = 0;
-
-  for (const s of samples) {
-    if (existingIds.has(s.id)) continue;
-    if (state.serverOnline && window.location.protocol.startsWith("http")) {
-      try {
-        const res = await fetch("/api/reports", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(s),
-        });
-        if (res.ok) {
-          const payload = await res.json();
-          if (payload.report) {
-            state.reports.push(normalizeReport(payload.report));
-            added++;
-            continue;
-          }
-        }
-      } catch {
-        // fallback below
-      }
-    }
-    state.reports.push(s);
-    added++;
-  }
-
-  sortReports();
-  saveLocalReports(state.reports);
-  if (!state.selectedId && state.reports.length) {
-    state.selectedId = state.reports[0].id;
-  }
-  renderAll();
-  if (!silent) {
-    showToast(added ? `Loaded ${added} sample patient case${added > 1 ? "s" : ""}.` : "Sample cases are already in the inbox.");
-  }
+  if (!silent) showToast("Sample cases are disabled: the inbox shows real reports sent to you.");
 }
 
 // Event Listeners
@@ -1313,11 +1230,44 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Listen for cross-tab localStorage updates from Patient Analysis page
-window.addEventListener("storage", (e) => {
-  if (e.key === STORAGE_KEY) {
-    fetchReports();
-  }
-});
+function showBlocked(message) {
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#07131f;color:#e6f1f5;font:15px system-ui,sans-serif;padding:24px;text-align:center";
+  const box = document.createElement("div");
+  box.style.maxWidth = "420px";
+  const text = document.createElement("p");
+  text.textContent = message;
+  const link = document.createElement("a");
+  link.href = "/";
+  link.textContent = "Back to the home page";
+  link.style.color = "#66d5cb";
+  box.append(text, link);
+  overlay.append(box);
+  document.body.append(overlay);
+}
 
-fetchReports();
+async function startApp() {
+  const user = await new Promise((resolve) => {
+    const off = onAuthStateChanged(auth, (u) => { off(); resolve(u); });
+  });
+  if (!user) {
+    window.location.href = "/login.html";
+    return;
+  }
+  try {
+    const snap = await getDoc(doc(db, "doctors", user.uid));
+    if (!snap.exists()) {
+      showBlocked("This account is not registered as a doctor. Ask the administrator to add your account to the doctors list.");
+      return;
+    }
+    currentDoctor = { uid: user.uid, ...snap.data() };
+    DOCTOR_NAME = currentDoctor.name || user.email || DOCTOR_NAME;
+  } catch (err) {
+    console.error(err);
+    showBlocked("Could not verify your doctor account (" + (err.code || err.message) + ").");
+    return;
+  }
+  await fetchReports();
+}
+
+startApp();
