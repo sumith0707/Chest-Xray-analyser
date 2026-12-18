@@ -1,5 +1,8 @@
 import json
+import os
 import numpy as np, cv2
+
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
 EDGE_WARN = 0.35     # heuristic: share of heatmap energy in the outer 10% frame (uniform map = 0.36)
 

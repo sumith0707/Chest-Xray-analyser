@@ -4,6 +4,9 @@ import ipaddress
 import json
 import os
 import posixpath
+
+# Avoid misleading TensorFlow oneDNN DT_HALF errors on CPUs without AVX-512
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 import secrets
 import socket
 import sys
@@ -26,6 +29,7 @@ REPORTS_PATH = BACKEND_DIR / "reports_store.json"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 PORT = int(os.environ.get("PORT", "8000"))
 _pipeline = None
+_pipeline_lock = threading.Lock()
 _reports_lock = threading.Lock()
 
 sys.path.insert(0, str(BACKEND_DIR))
@@ -34,14 +38,27 @@ from pipeline import XrayPipeline  # noqa: E402
 
 def pipeline():
     global _pipeline
-    if _pipeline is None:
-        _pipeline = XrayPipeline(
-            str(BACKEND_DIR),
-            str(BACKEND_DIR / "densenet121_cxr14.keras"),
-            str(BACKEND_DIR / "meta.json"),
-            str(BACKEND_DIR / "chest_feature_ood.npz"),
-        )
+    with _pipeline_lock:
+        if _pipeline is None:
+            _pipeline = XrayPipeline(
+                str(BACKEND_DIR),
+                str(BACKEND_DIR / "densenet121_cxr14.keras"),
+                str(BACKEND_DIR / "meta.json"),
+                str(BACKEND_DIR / "chest_feature_ood.npz"),
+            )
+            # Warm up both models so the first user request does not stall on XLA compilation.
+            dummy = np.zeros((224, 224), dtype=np.uint8)
+            _pipeline.gate.rot.predict(np.zeros((1, 96, 96, 1), dtype=np.float32), verbose=0)
+            _pipeline.net.predict(dummy[None, ..., None], verbose=0)
     return _pipeline
+
+
+def _warmup_pipeline():
+    try:
+        pipeline()
+        print("Model pipeline warmed up and ready.")
+    except Exception as exc:
+        print("Pipeline warmup skipped:", exc)
 
 
 def image_from_url(url):
@@ -342,6 +359,7 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print("X-ray demo available at http://127.0.0.1:%d" % PORT)
     print("Doctor dashboard available at http://127.0.0.1:%d/doctor/" % PORT)
+    threading.Thread(target=_warmup_pipeline, name="pipeline-warmup", daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
