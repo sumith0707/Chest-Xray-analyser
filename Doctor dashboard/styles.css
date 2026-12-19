@@ -72,7 +72,7 @@ button {
 }
 
 .shell {
-  max-width: 1320px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 44px;
 }
@@ -115,6 +115,25 @@ button {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.brand-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.brand-tagline {
+  font: 700 10.5px/1.35 var(--display);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .brand-tagline {
+    display: none;
+  }
 }
 
 .brand-copy strong {
@@ -169,6 +188,24 @@ button {
   border: 1px solid var(--line);
   border-radius: 5px;
   color: #7893a2;
+}
+
+.logout-button {
+  padding: 7px 11px;
+  border: 1px solid #254659;
+  border-radius: 5px;
+  background: #0b1d2b;
+  color: var(--muted);
+  font: 9px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.logout-button:hover {
+  border-color: var(--teal);
+  color: var(--teal);
 }
 
 /* Header */
