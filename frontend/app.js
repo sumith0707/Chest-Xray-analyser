@@ -1,5 +1,5 @@
 import { auth, db } from "/firebase.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { collection, getDocs, doc, getDoc, setDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
@@ -552,6 +552,14 @@ removeButton.addEventListener("click", () => {
   updateReadyState();
   resetOutput();
 });
+
+const logoutButton = document.querySelector("#logout-btn");
+if (logoutButton) {
+  logoutButton.addEventListener("click", async () => {
+    await signOut(auth);
+    window.location.href = "/login.html";
+  });
+}
 
 dropzone.addEventListener("dragover", event => {
   event.preventDefault();

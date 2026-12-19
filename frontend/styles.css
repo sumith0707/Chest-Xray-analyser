@@ -21,3 +21,6 @@
 .send-status{margin:9px 0 0;font-size:11px;color:#7fe0c8;line-height:1.5}
 .send-status.error{color:var(--red)}
 @media(max-width:720px){.send-doctor-grid{grid-template-columns:1fr}}
+
+.logout-button{padding:7px 11px;border:1px solid #254659;border-radius:5px;background:#0b1d2b;color:var(--muted);font:9px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:border-color .15s,color .15s}
+.logout-button:hover{border-color:var(--teal);color:var(--teal)}

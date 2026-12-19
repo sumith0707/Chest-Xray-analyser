@@ -1,8 +1,5 @@
 import json
-import os
 import numpy as np, cv2
-
-os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
 EDGE_WARN = 0.35     # heuristic: share of heatmap energy in the outer 10% frame (uniform map = 0.36)
 
@@ -17,13 +14,27 @@ class XrayPipeline:
         self.gate.cfg["resid_max"] = 1e9      # old thumbnail chest check replaced by the feature check
         self.gate.cfg["maha_max"] = 1e9
 
-        self.clf = keras.saving.load_model(clf_path, compile=False)
-        gap = [l for l in self.clf.layers if isinstance(l, keras.layers.GlobalAveragePooling2D)][0]
-        head = self.clf.layers[-1]
+        raw = keras.saving.load_model(clf_path, compile=False)
+        # The saved graph calls the Random* augmentation layers with
+        # training=True. In Keras that puts the whole graph in training
+        # mode at predict() time, so DenseNet BatchNorm uses batch-of-1
+        # statistics instead of its moving averages and disease scores
+        # collapse towards "No Finding". Rebuild an inference-only graph
+        # reusing the trained layers/weights: no augmentation, backbone
+        # explicitly training=False.
+        inp = keras.Input(shape=(224, 224, 1), dtype="uint8", name="inference_input")
+        y = raw.get_layer("rescaling")(inp)
+        y = raw.get_layer("concatenate")([y, y, y])
+        y = raw.get_layer("normalization")(y)
+        fmap = raw.get_layer("densenet121")(y, training=False)
+        pooled = raw.get_layer("global_average_pooling2d")(fmap)
+        out = raw.get_layer("dense")(raw.get_layer("dropout")(pooled, training=False))
+        self.clf = keras.Model(inp, out)
+        head = raw.get_layer("dense")
         self.W = np.asarray(head.get_weights()[0], np.float32)          # (1024, 15)
         assert self.W.shape == (1024, 15), self.W.shape
         # one pass returns: 7x7x1024 feature map, pooled features, probabilities
-        self.net = keras.Model(self.clf.input, [gap.input, gap.output, self.clf.output])
+        self.net = keras.Model(inp, [fmap, pooled, out])
 
         z = np.load(ood_path)
         self.mu, self.inv, self.thr = z["mu"], z["inv"], float(z["thr"])

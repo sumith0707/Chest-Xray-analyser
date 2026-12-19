@@ -34,6 +34,7 @@
       <div class="topbar-right">
         <span class="environment" id="sync-indicator"><i></i> <span id="sync-label">CLINICAL QUEUE</span></span>
         <span class="version">MD WORKBENCH</span>
+        <button id="logout-btn" class="secondary-button subtle-button" type="button">Log out</button>
       </div>
     </header>
 
@@ -44,15 +45,8 @@
         <p class="subhead">Inspect incoming patient chest X-ray analyses, verify model probabilities against calibrated thresholds, examine Grad-CAM attention maps, and record your clinical assessment.</p>
       </div>
       <div class="header-actions">
-        <label class="secondary-button" for="import-report-file" title="Import a patient report JSON file">
-          <span>↓</span> Import Report JSON
-        </label>
-        <input id="import-report-file" class="visually-hidden" type="file" accept=".json,application/json">
         <button id="refresh-queue" class="secondary-button" type="button">
           <span>↻</span> Refresh Queue
-        </button>
-        <button id="load-samples" class="secondary-button subtle-button" type="button" title="Restore built-in sample patient reports">
-          <span>＋</span> Load Sample Cases
         </button>
       </div>
     </section>

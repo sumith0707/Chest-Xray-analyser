@@ -1,5 +1,5 @@
 import { auth, db } from "/firebase.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { collection, query, where, onSnapshot, doc, getDoc, updateDoc }
   from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
@@ -593,11 +593,12 @@ function renderInbox() {
   if (!filtered.length) {
     const emptyText = els.inboxEmpty.querySelector("p");
     if (state.reports.length === 0) {
-      emptyText.textContent = "No patient reports in inbox yet.";
-      els.clearFiltersBtn.textContent = "Load Sample Cases";
+      emptyText.textContent = "No patient reports received yet.";
+      els.clearFiltersBtn.classList.add("hidden");
     } else {
       emptyText.textContent = "No reports match the current filter.";
       els.clearFiltersBtn.textContent = "Reset filters";
+      els.clearFiltersBtn.classList.remove("hidden");
     }
     els.inboxEmpty.classList.remove("hidden");
     return;
@@ -1219,8 +1220,17 @@ els.refreshBtn.addEventListener("click", async () => {
   showToast("Inbox refreshed.");
 });
 
-els.loadSamplesBtn.addEventListener("click", () => loadSampleCases(false));
-els.importInput.addEventListener("change", () => importReportFile(els.importInput.files[0]));
+if (els.loadSamplesBtn) els.loadSamplesBtn.addEventListener("click", () => loadSampleCases(false));
+if (els.importInput) els.importInput.addEventListener("change", () => importReportFile(els.importInput.files[0]));
+
+const logoutBtn = document.querySelector("#logout-btn");
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", async () => {
+    if (unsubscribeReports) unsubscribeReports();
+    await signOut(auth);
+    window.location.href = "/login.html";
+  });
+}
 
 els.lightboxClose.addEventListener("click", closeLightbox);
 els.lightboxBackdrop.addEventListener("click", closeLightbox);
@@ -1230,18 +1240,43 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-function showBlocked(message) {
+function showBlocked(message, options = {}) {
+  document.body.style.overflow = "hidden";
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#07131f;color:#e6f1f5;font:15px system-ui,sans-serif;padding:24px;text-align:center";
   const box = document.createElement("div");
-  box.style.maxWidth = "420px";
+  box.style.maxWidth = "440px";
   const text = document.createElement("p");
+  text.style.lineHeight = "1.6";
   text.textContent = message;
-  const link = document.createElement("a");
-  link.href = "/";
-  link.textContent = "Back to the home page";
-  link.style.color = "#66d5cb";
-  box.append(text, link);
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px";
+
+  if (options.patientHref) {
+    const patientLink = document.createElement("a");
+    patientLink.href = options.patientHref;
+    patientLink.textContent = "Go to Patient Analysis";
+    patientLink.style.cssText = "padding:10px 14px;border-radius:7px;background:#66d5cb;color:#06202a;font-size:12px;font-weight:700;text-decoration:none";
+    actions.append(patientLink);
+  }
+
+  const switchBtn = document.createElement("button");
+  switchBtn.type = "button";
+  switchBtn.textContent = "Sign out & switch account";
+  switchBtn.style.cssText = "padding:10px 14px;border:1px solid #294c5e;border-radius:7px;background:#0e2231;color:#edf6f7;font-size:12px;font-weight:600;cursor:pointer";
+  switchBtn.addEventListener("click", async () => {
+    await signOut(auth);
+    window.location.href = "/login.html";
+  });
+
+  const homeLink = document.createElement("a");
+  homeLink.href = "/";
+  homeLink.textContent = "Back to home";
+  homeLink.style.cssText = "padding:10px 14px;color:#66d5cb;font-size:12px;text-decoration:none";
+
+  actions.append(switchBtn, homeLink);
+  box.append(text, actions);
   overlay.append(box);
   document.body.append(overlay);
 }
@@ -1257,7 +1292,23 @@ async function startApp() {
   try {
     const snap = await getDoc(doc(db, "doctors", user.uid));
     if (!snap.exists()) {
-      showBlocked("This account is not registered as a doctor. Ask the administrator to add your account to the doctors list.");
+      let role = "";
+      try {
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        if (userSnap.exists()) role = String(userSnap.data().role || "").toLowerCase();
+      } catch {
+        // ignore profile lookup error
+      }
+      if (role === "patient") {
+        showBlocked(
+          "You are signed in with a Patient account. Please use Patient Analysis or sign out to log in as a registered doctor.",
+          { patientHref: "/frontend/index.html" }
+        );
+      } else {
+        showBlocked(
+          `Your doctor account (${user.email || user.uid}) is not registered in the Firestore doctors registry yet. Ask an administrator to add UID "${user.uid}" to the doctors collection.`
+        );
+      }
       return;
     }
     currentDoctor = { uid: user.uid, ...snap.data() };
