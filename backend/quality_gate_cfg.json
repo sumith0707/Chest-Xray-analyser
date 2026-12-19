@@ -1,5 +1,5 @@
 {
- "min_side": 512,
+ "min_side": 256,
  "aspect": [
   0.7,
   1.43

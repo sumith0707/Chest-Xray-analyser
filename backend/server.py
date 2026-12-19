@@ -25,6 +25,7 @@ import numpy as np
 BACKEND_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BACKEND_DIR.parent / "frontend"
 DOCTOR_DIR = BACKEND_DIR.parent / "Doctor dashboard"
+LANDING_DIR = BACKEND_DIR.parent / "landing page"
 REPORTS_PATH = BACKEND_DIR / "reports_store.json"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 PORT = int(os.environ.get("PORT", "8000"))
@@ -196,16 +197,22 @@ def normalize_report_payload(payload, existing_ids):
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(FRONTEND_DIR), **kwargs)
+        super().__init__(*args, directory=str(LANDING_DIR), **kwargs)
 
     def translate_path(self, path):
-        clean_path = urllib.parse.urlparse(path).path
-        if clean_path.startswith("/doctor/"):
-            rel = clean_path[len("/doctor/"):]
-            base_dir = DOCTOR_DIR
-        else:
-            rel = clean_path.lstrip("/")
-            base_dir = FRONTEND_DIR
+        clean_path = urllib.parse.unquote(urllib.parse.urlparse(path).path)
+        # (url prefix, folder). The landing page is served at "/" and is the default.
+        routes = (
+            ("/doctor/", DOCTOR_DIR),
+            ("/Doctor dashboard/", DOCTOR_DIR),
+            ("/frontend/", FRONTEND_DIR),
+            ("/app/", FRONTEND_DIR),
+        )
+        base_dir, rel = LANDING_DIR, clean_path.lstrip("/")
+        for prefix, folder in routes:
+            if clean_path.startswith(prefix):
+                base_dir, rel = folder, clean_path[len(prefix):]
+                break
         parts = [p for p in posixpath.normpath("/" + rel).split("/") if p and p not in (".", "..")]
         target = base_dir
         for part in parts:
@@ -223,9 +230,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed_path = urllib.parse.urlparse(self.path).path
-        if parsed_path == "/doctor":
+        redirects = {"/doctor": "/doctor/", "/app": "/app/", "/frontend": "/frontend/",
+                     "/Doctor dashboard": "/doctor/", "/Doctor%20dashboard": "/doctor/"}
+        if parsed_path in redirects:
             self.send_response(302)
-            self.send_header("Location", "/doctor/")
+            self.send_header("Location", redirects[parsed_path])
             self.end_headers()
             return
         if parsed_path == "/api/reports":
@@ -354,10 +363,12 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if not FRONTEND_DIR.is_dir():
-        raise SystemExit("Frontend folder not found: %s" % FRONTEND_DIR)
+    for folder in (LANDING_DIR, FRONTEND_DIR):
+        if not folder.is_dir():
+            raise SystemExit("Folder not found: %s" % folder)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print("X-ray demo available at http://127.0.0.1:%d" % PORT)
+    print("Landing page available at http://127.0.0.1:%d" % PORT)
+    print("Analyzer available at http://127.0.0.1:%d/app/" % PORT)
     print("Doctor dashboard available at http://127.0.0.1:%d/doctor/" % PORT)
     threading.Thread(target=_warmup_pipeline, name="pipeline-warmup", daemon=True).start()
     try:

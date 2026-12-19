@@ -1,3 +1,79 @@
+import { auth, db } from "/firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { collection, getDocs, doc, getDoc, setDoc, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+// ---- Firebase: sign-in gate, doctor list, helpers ----------------------------------------
+let currentUser = null;
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    window.location.href = "/login.html";
+    return;
+  }
+  currentUser = user;
+});
+
+let doctorsPromise = null;
+function loadDoctors() {
+  if (!doctorsPromise) {
+    doctorsPromise = getDocs(collection(db, "doctors")).then((snap) =>
+      snap.docs
+        .map((d) => ({ uid: d.id, name: d.data().name || "Doctor", specialty: d.data().specialty || "" }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    );
+  }
+  return doctorsPromise;
+}
+
+async function loadProfileName() {
+  try {
+    const user = currentUser || await new Promise((resolve) => {
+      const off = onAuthStateChanged(auth, (u) => { off(); resolve(u); });
+    });
+    if (!user) return "";
+    const snap = await getDoc(doc(db, "users", user.uid));
+    return snap.exists() ? (snap.data().name || "") : "";
+  } catch {
+    return "";
+  }
+}
+
+// Shrink an image data URL to a small JPEG so a report stays far below Firestore's 1 MiB document limit.
+function toJpeg(dataUrl, maxSide = 320, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    if (!dataUrl) { resolve(""); return; }
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => reject(new Error("Could not process an image for the report."));
+    img.src = dataUrl;
+  });
+}
+
+function makeReportId() {
+  const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return `RPT-${day}-${hex}`;
+}
+
+// Small styles for the doctor picker (kept here so styles.css does not need to change).
+const pickerStyle = document.createElement("style");
+pickerStyle.textContent = `
+.doctor-picker{display:block;margin-top:12px}
+.doctor-picker-label{margin:0 0 7px;font-size:11px;color:var(--muted,#9db4c0)}
+.doctor-picker .send-select{width:100%}
+.doctor-picker-note{font-size:11px;color:#7f9aa8;margin:0}
+`;
+document.head.append(pickerStyle);
+// -------------------------------------------------------------------------------------------
+
 const fileInput = document.querySelector("#image-file");
 const fileTab = document.querySelector("#file-tab");
 const urlTab = document.querySelector("#url-tab");
@@ -14,8 +90,6 @@ const message = document.querySelector("#message");
 const results = document.querySelector("#results");
 const emptyState = document.querySelector("#empty-state");
 const resultState = document.querySelector("#result-state");
-
-const REPORT_STORAGE_KEY = "thorax_ai_reports_v1";
 
 let source = "file";
 let selectedFile = null;
@@ -114,7 +188,7 @@ function renderResults(data) {
   title.className = "summary-title";
   title.textContent = data.review ? "Review recommended" :
     positives.length ? "Model flags detected" :
-      data.normal_candidate ? "No findings flagged" : "No findings flagged";
+      data.normal_candidate ? "No findings flagged" : "No thresholds crossed";
   const note = document.createElement("p");
   note.className = "summary-note";
   note.textContent = positives.length
@@ -227,6 +301,23 @@ function buildSendToDoctorCard(data) {
   }
   grid.append(nameInput, ageInput, sexSelect);
 
+  loadProfileName().then((name) => { if (name && !nameInput.value) nameInput.value = name; });
+
+  const doctorBox = document.createElement("label");
+  doctorBox.className = "doctor-picker";
+  const doctorLabel = document.createElement("span");
+  doctorLabel.className = "doctor-picker-label";
+  doctorLabel.textContent = "SELECT A DOCTOR";
+  const doctorSelect = document.createElement("select");
+  doctorSelect.className = "send-select";
+  doctorSelect.setAttribute("aria-label", "Select a doctor to receive this report");
+  doctorSelect.disabled = true;
+  const doctorPlaceholder = document.createElement("option");
+  doctorPlaceholder.value = "";
+  doctorPlaceholder.textContent = "Loading doctors…";
+  doctorSelect.append(doctorPlaceholder);
+  doctorBox.append(doctorLabel, doctorSelect);
+
   const symptomsInput = document.createElement("textarea");
   symptomsInput.className = "send-textarea";
   symptomsInput.placeholder = "Patient symptoms or reason for X-ray (optional)…";
@@ -246,6 +337,36 @@ function buildSendToDoctorCard(data) {
 
   const statusLine = document.createElement("p");
   statusLine.className = "send-status hidden";
+
+  sendBtn.disabled = true;
+  doctorSelect.addEventListener("change", () => {
+    sendBtn.disabled = !doctorSelect.value;
+  });
+
+  loadDoctors().then((doctors) => {
+    doctorSelect.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = doctors.length ? "Choose a doctor…" : "No doctors are registered";
+    doctorSelect.append(placeholder);
+    if (!doctors.length) {
+      return;
+    }
+    for (const d of doctors) {
+      const option = document.createElement("option");
+      option.value = d.uid;
+      option.textContent = d.specialty ? `${d.name} — ${d.specialty}` : d.name;
+      doctorSelect.append(option);
+    }
+    doctorSelect.disabled = false;
+  }).catch((error) => {
+    console.error("Could not load doctors from Firestore.", error);
+    doctorSelect.replaceChildren();
+    const fail = document.createElement("option");
+    fail.value = "";
+    fail.textContent = "Could not load doctors";
+    doctorSelect.append(fail);
+  });
 
   function buildPayload() {
     return {
@@ -275,64 +396,86 @@ function buildSendToDoctorCard(data) {
   });
 
   sendBtn.addEventListener("click", async () => {
-    sendBtn.disabled = true;
-    sendBtn.textContent = "Sending…";
+    const chosenDoctor = doctorSelect.value;
     statusLine.className = "send-status";
     statusLine.replaceChildren();
-
-    const payload = buildPayload();
-    let savedReport = null;
-
-    if (window.location.protocol.startsWith("http")) {
-      try {
-        const res = await fetch("/api/reports", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const json = await res.json();
-          savedReport = json.report || null;
-        }
-      } catch {
-        // Fall back to localStorage below
-      }
+    if (!currentUser) {
+      statusLine.classList.add("error");
+      statusLine.textContent = "Please sign in again before sending.";
+      return;
+    }
+    if (!chosenDoctor) {
+      statusLine.classList.add("error");
+      statusLine.textContent = "Choose a doctor before sending.";
+      return;
     }
 
-    if (!savedReport) {
-      savedReport = {
-        ...payload,
-        id: "RPT-" + Date.now().toString(36).toUpperCase(),
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Sending…";
+    try {
+      const p = buildPayload();
+      const id = makeReportId();
+      const heatmaps = await Promise.all((data.heatmaps || []).map(async (h) => ({
+        class: h.class,
+        prob: h.prob ?? 0,
+        threshold: h.threshold ?? null,
+        flagged: Boolean(h.flagged),
+        edge_warning: Boolean(h.edge_warning),
+        overlay: await toJpeg(h.overlay, 320, 0.8),
+      })));
+      const report = {
+        patientUid: currentUser.uid,
+        doctorIds: [chosenDoctor],
+        source: "patient_portal",
+        urgent: Boolean(data.review),
         received_at: new Date().toISOString(),
+        createdAt: serverTimestamp(),
+        patient: {
+          name: p.patient.name,
+          age: String(p.patient.age ?? ""),
+          sex: p.patient.sex || "",
+          symptoms: p.patient.symptoms || "",
+        },
+        analysis: {
+          status: "ok",
+          probs: data.probs || {},
+          positive: data.positive || [],
+          normal_candidate: Boolean(data.normal_candidate),
+          review: Boolean(data.review),
+          image: await toJpeg(data.image, 224, 0.85),
+          heatmaps,
+        },
         doctor_review: {
           status: "pending",
           disposition: "",
           confirmed_findings: [...(data.positive || [])],
           notes: "",
-          doctor_name: "Dr. Attending",
-          reviewed_at: null
-        }
+          doctor_name: "",
+          reviewed_at: null,
+        },
       };
+      if (JSON.stringify(report).length > 900000) {
+        throw new Error("The report is too large to send.");
+      }
+      await setDoc(doc(db, "reports", id), report);
+      const chosenDoctorName = doctorSelect.selectedOptions[0].textContent;
+      statusLine.textContent = `Report ${id} sent to ${chosenDoctorName}.`;
+      sendBtn.textContent = "Sent ✓";            // stays disabled so the same report is not sent twice
+      doctorSelect.disabled = true;
+    } catch (err) {
+      console.error(err);
+      statusLine.classList.add("error");
+      statusLine.textContent = err.code === "permission-denied"
+        ? "Permission denied. Check that you are signed in and that the Firestore rules are published."
+        : "Could not send the report: " + (err.message || "unknown error");
+      sendBtn.textContent = "Send to Doctor Dashboard";
+      sendBtn.disabled = !doctorSelect.value;
     }
-
-    try {
-      const existing = JSON.parse(localStorage.getItem(REPORT_STORAGE_KEY) || "[]");
-      const list = Array.isArray(existing) ? existing.filter(r => r.id !== savedReport.id) : [];
-      list.unshift(savedReport);
-      localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(list));
-    } catch {
-      // Ignore storage quota errors
-    }
-
-    statusLine.textContent = `Report sent to your doctor (${savedReport.id}).`;
     statusLine.classList.remove("hidden");
-
-    sendBtn.textContent = "Sent to Doctor ✓";
-    sendBtn.disabled = false;
   });
 
   actions.append(sendBtn, downloadBtn);
-  card.append(head, grid, symptomsInput, actions, statusLine);
+  card.append(head, grid, doctorBox, symptomsInput, actions, statusLine);
   return card;
 }
 
